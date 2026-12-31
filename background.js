@@ -9,8 +9,11 @@ const blockAllRedditKey = 'block-all-reddit';
 const enableLockKey = 'enable-lock';
 const showOverlayKey = 'show-overlay';
 
-/** @param {{ url: string, tabId: number }} details */
-async function handleNavigation({ url, tabId }) {
+/** @param {{ url: string, tabId: number, frameId: number }} details */
+async function handleNavigation({ url, tabId, frameId }) {
+  // Only the tab's own URL counts, not embedded content (frame 0 is the top-level page)
+  if (frameId !== 0) return;
+
   const { pathname, hostname } = parseUrl(url);
   if (!hostname || !pathname) return;
   const stored = await browser.storage.local.get();
