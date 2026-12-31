@@ -3,6 +3,7 @@ import {
   blockSubredditsKey,
   defaultLimit,
   enableLockKey,
+  formatDomain,
   getRandomWords,
   limitsByDomainKey,
   usageByDomainKey,
@@ -16,8 +17,7 @@ window.addEventListener('load', async () => {
       const limit = document.getElementById('limit-input')?.value || defaultLimit;
       const { [limitsByDomainKey]: currentLimits } = await browser.storage.local.get(limitsByDomainKey);
 
-      let formattedDomain = domain.replace('www.', '').replace('https://', '').replace('http://', '');
-      if (formattedDomain.endsWith('/')) formattedDomain = formattedDomain.slice(0, -1);
+      const formattedDomain = formatDomain(domain);
 
       await browser.storage.local.set({ [limitsByDomainKey]: { ...currentLimits, [formattedDomain]: Number(limit) } });
 
@@ -152,7 +152,7 @@ async function buildTable() {
       const stored = await browser.storage.local.get([limitsByDomainKey, usageByDomainKey]);
       const currentUsage = stored[usageByDomainKey];
       const currentLimits = stored[limitsByDomainKey];
-      if (currentUsage?.[domain]?.length && currentUsage[domain].length === currentLimits[domain]) {
+      if (currentUsage?.[domain]?.length && currentUsage[domain].length >= currentLimits[domain]) {
         if (storage[enableLockKey]) {
           const passed = await completeChallenge();
           if (!passed) return;
@@ -170,7 +170,7 @@ async function buildTable() {
       const stored = await browser.storage.local.get([limitsByDomainKey, usageByDomainKey]);
       const currentUsage = stored[usageByDomainKey];
       const currentLimits = stored[limitsByDomainKey];
-      if (currentUsage?.[domain]?.length && currentUsage[domain].length === currentLimits[domain]) {
+      if (currentUsage?.[domain]?.length && currentUsage[domain].length >= currentLimits[domain]) {
         if (storage[enableLockKey]) {
           const passed = await completeChallenge();
           if (!passed) return;

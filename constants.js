@@ -10,9 +10,13 @@ export const showOverlayKey = 'show-overlay';
 
 /** @param {string} domain */
 export function formatDomain(domain) {
-  let formatted = domain.replace('www.', '').replace('https://', '').replace('http://', '');
-  if (formatted.endsWith('/')) formatted = formatted.slice(0, -1);
-  return formatted;
+  const [hostname] = domain
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .split('/');
+  // Treat mobile sites (m.youtube.com) as the main site, but leave domains like m.com alone
+  return hostname.replace(/^(?:(?:www|m|mobile)\.)+(?=[^.]+\.)/, '');
 }
 
 const words = [

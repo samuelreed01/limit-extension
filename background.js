@@ -54,37 +54,25 @@ async function handleNavigation({ url, tabId }) {
   await browser.storage.local.set({ [usageByDomainKey]: newUsage });
 }
 
-browser.storage.local.get([limitsByDomainKey, blockAllRedditKey, blockSubredditsKey]).then(stored => {
-  const limitsByDomain = stored[limitsByDomainKey];
-  const blockAllReddit = stored[blockAllRedditKey];
-  const blockSubreddits = stored[blockSubredditsKey];
+async function updateListeners() {
+  const stored = await browser.storage.local.get([limitsByDomainKey, blockAllRedditKey, blockSubredditsKey]);
+  const domains = Object.keys(stored[limitsByDomainKey] || {});
+  if (stored[blockAllRedditKey] || stored[blockSubredditsKey]) domains.push('reddit.com');
 
-  if (!limitsByDomain && !blockAllReddit && !blockSubreddits) return;
-  const limitedDomains = Object.keys(limitsByDomain || {});
-  if ((blockAllReddit || blockSubreddits) && !limitedDomains.some(domain => domain.includes('reddit.com'))) {
-    limitedDomains.push('reddit.com');
-  }
-  if (!limitedDomains.length) return;
-  const filter = { url: limitedDomains.map(domain => ({ hostContains: domain })) };
+  browser.webNavigation.onCommitted.removeListener(handleNavigation);
+  browser.webNavigation.onHistoryStateUpdated.removeListener(handleNavigation);
+  // Firefox throws if the filter is empty
+  if (!domains.length) return;
+
+  const filter = { url: domains.map(domain => ({ hostContains: domain })) };
   browser.webNavigation.onCommitted.addListener(handleNavigation, filter);
   browser.webNavigation.onHistoryStateUpdated.addListener(handleNavigation, filter);
-});
+}
 
-browser.storage.local.onChanged.addListener(async changes => {
-  const addingRedditBlock = changes[blockAllRedditKey]?.newValue || changes[blockSubredditsKey]?.newValue;
-  if (changes[limitsByDomainKey] || addingRedditBlock) {
-    const newDomains = Object.keys(changes[limitsByDomainKey]?.newValue || {});
-    if (addingRedditBlock && !newDomains.some(domain => domain.includes('reddit.com'))) {
-      newDomains.push('reddit.com');
-    }
-    const newFilter = { url: newDomains.map(domain => ({ hostContains: domain })) };
-    browser.webNavigation.onCommitted.removeListener(handleNavigation);
-    browser.webNavigation.onHistoryStateUpdated.removeListener(handleNavigation);
-    if (newDomains.length) {
-      browser.webNavigation.onCommitted.addListener(handleNavigation, newFilter);
-      browser.webNavigation.onHistoryStateUpdated.addListener(handleNavigation, newFilter);
-    }
-  }
+updateListeners();
+
+browser.storage.local.onChanged.addListener(changes => {
+  if (changes[limitsByDomainKey] || changes[blockAllRedditKey] || changes[blockSubredditsKey]) updateListeners();
 });
 
 /** @param {number} tabId */
@@ -99,22 +87,25 @@ function blockLoad(tabId) {
 
 /** @param {string} domain */
 function formatDomain(domain) {
-  let formatted = domain.replace('www.', '').replace('https://', '').replace('http://', '');
-  if (formatted.endsWith('/')) formatted = formatted.slice(0, -1);
-  return formatted;
+  const [hostname] = domain
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .split('/');
+  // Treat mobile sites (m.youtube.com) as the main site, but leave domains like m.com alone
+  return hostname.replace(/^(?:(?:www|m|mobile)\.)+(?=[^.]+\.)/, '');
 }
 
 /** @param {string} url */
 function parseUrl(url) {
   let { pathname = '', hostname = '', search } = URL.parse(url) || {};
-  hostname = hostname.replace('www.', '').replace('https://', '').replace('http://', '');
-  if (hostname.endsWith('/')) hostname = hostname.slice(0, -1);
+  hostname = formatDomain(hostname);
 
   // For YouTube can take different formats
   // /watch?v=abc
   // /watch/abc
   // /v/abc
-  const isYouTube = hostname.startsWith('youtube') || hostname.startsWith('m.youtube');
+  const isYouTube = hostname.startsWith('youtube');
   if (isYouTube) {
     const searchParams = new URLSearchParams(search);
     if (searchParams.has('v')) pathname = `/watch?v=${searchParams.get('v')}`;
