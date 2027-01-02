@@ -6,6 +6,7 @@ const usageByDomainKey = 'usage-by-domain';
 const limitDateKey = 'limit-date';
 const blockSubredditsKey = 'block-subreddits';
 const blockAllRedditKey = 'block-all-reddit';
+const blockYTShortsKey = 'block-yt-shorts';
 const enableLockKey = 'enable-lock';
 const showOverlayKey = 'show-overlay';
 
@@ -23,6 +24,8 @@ async function handleNavigation({ url, tabId, frameId }) {
   if (stored[blockSubredditsKey] && checkIsReddit(hostname) && !checkIsRedditThread(hostname, pathname)) {
     return blockLoad(tabId);
   }
+  // Check and block YouTube Shorts
+  if (stored[blockYTShortsKey] && checkIsYTShorts(url)) return blockLoad(tabId);
 
   // Don't block homepages
   if (pathname === '/') return;
@@ -58,9 +61,15 @@ async function handleNavigation({ url, tabId, frameId }) {
 }
 
 async function updateListeners() {
-  const stored = await browser.storage.local.get([limitsByDomainKey, blockAllRedditKey, blockSubredditsKey]);
+  const stored = await browser.storage.local.get([
+    limitsByDomainKey,
+    blockAllRedditKey,
+    blockSubredditsKey,
+    blockYTShortsKey,
+  ]);
   const domains = Object.keys(stored[limitsByDomainKey] || {});
   if (stored[blockAllRedditKey] || stored[blockSubredditsKey]) domains.push('reddit.com');
+  if (stored[blockYTShortsKey]) domains.push('youtube.com');
 
   browser.webNavigation.onCommitted.removeListener(handleNavigation);
   browser.webNavigation.onHistoryStateUpdated.removeListener(handleNavigation);
@@ -75,7 +84,13 @@ async function updateListeners() {
 updateListeners();
 
 browser.storage.local.onChanged.addListener(changes => {
-  if (changes[limitsByDomainKey] || changes[blockAllRedditKey] || changes[blockSubredditsKey]) updateListeners();
+  if (
+    changes[limitsByDomainKey] ||
+    changes[blockAllRedditKey] ||
+    changes[blockSubredditsKey] ||
+    changes[blockYTShortsKey]
+  )
+    updateListeners();
 });
 
 /** @param {number} tabId */
@@ -132,4 +147,13 @@ function checkIsRedditThread(hostname, pathname) {
  */
 function checkIsReddit(hostname) {
   return hostname.startsWith('reddit') || hostname.startsWith('old.reddit');
+}
+
+const shortsRegex = /^(?:https?:\/\/)?(?:(?:www|m)\.)?youtube\.com\/shorts(?:[\/?#]|$)/i;
+
+/**
+ * @param {string} url
+ */
+function checkIsYTShorts(url) {
+  return url.match(shortsRegex);
 }

@@ -1,15 +1,17 @@
 {
-  "name": "yt-limit",
-  "version": "0.1.0",
-  "description": "Limit YouTube video views per day",
+  "name": "limit-by-domain",
+  "version": "0.5",
+  "description": "Limit distracting sites by domain",
   "license": "ISC",
   "author": "",
   "type": "module",
   "main": "main.js",
   "scripts": {
+    "dev": "web-ext run",
+    "build": "web-ext build",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {
-    "@types/firefox-webext-browser": "^143.0.0"
+    "@types/firefox-webext-browser": "^143.0.1"
   }
 }

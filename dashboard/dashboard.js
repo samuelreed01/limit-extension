@@ -1,6 +1,7 @@
 import {
   blockAllRedditKey,
   blockSubredditsKey,
+  blockYTShortsKey,
   defaultLimit,
   enableLockKey,
   formatDomain,
@@ -34,6 +35,7 @@ window.addEventListener('load', async () => {
 
   const blockRedditCheckbox = document.getElementById('block-all-reddit');
   const blockSubredditsCheckbox = document.getElementById('block-subreddits');
+  const blockYTShortsCheckbox = document.getElementById('block-yt-shorts');
   if (
     blockRedditCheckbox &&
     blockRedditCheckbox instanceof HTMLInputElement &&
@@ -42,6 +44,17 @@ window.addEventListener('load', async () => {
   ) {
     blockRedditCheckbox.checked = stored[blockAllRedditKey];
     blockRedditCheckbox.addEventListener('change', async () => {
+      const currentStorage = await browser.storage.local.get([enableLockKey, blockAllRedditKey]);
+      const isBlocked = currentStorage[blockAllRedditKey];
+      const isLocked = currentStorage[enableLockKey];
+      if (isBlocked && isLocked) {
+        const allowed = await completeChallenge();
+        if (!allowed) {
+          blockRedditCheckbox.checked = true;
+          return;
+        }
+      }
+
       blockSubredditsCheckbox.checked = false;
       await browser.storage.local.set({
         [blockAllRedditKey]: blockRedditCheckbox.checked,
@@ -51,10 +64,41 @@ window.addEventListener('load', async () => {
 
     blockSubredditsCheckbox.checked = stored[blockSubredditsKey];
     blockSubredditsCheckbox.addEventListener('change', async () => {
+      const currentStorage = await browser.storage.local.get([enableLockKey, blockSubredditsKey]);
+      const isBlocked = currentStorage[blockSubredditsKey];
+      const isLocked = currentStorage[enableLockKey];
+      if (isBlocked && isLocked) {
+        const allowed = await completeChallenge();
+        if (!allowed) {
+          blockSubredditsCheckbox.checked = true;
+          return;
+        }
+      }
+
       blockRedditCheckbox.checked = false;
       await browser.storage.local.set({
         [blockSubredditsKey]: blockSubredditsCheckbox.checked,
         [blockAllRedditKey]: false,
+      });
+    });
+  }
+
+  if (blockYTShortsCheckbox && blockYTShortsCheckbox instanceof HTMLInputElement) {
+    blockYTShortsCheckbox.checked = stored[blockYTShortsKey];
+    blockYTShortsCheckbox.addEventListener('change', async () => {
+      const currentStorage = await browser.storage.local.get([enableLockKey, blockYTShortsKey]);
+      const isBlocked = currentStorage[blockYTShortsKey];
+      const isLocked = currentStorage[enableLockKey];
+      if (isBlocked && isLocked) {
+        const allowed = await completeChallenge();
+        if (!allowed) {
+          blockYTShortsCheckbox.checked = true;
+          return;
+        }
+      }
+
+      await browser.storage.local.set({
+        [blockYTShortsKey]: blockYTShortsCheckbox.checked,
       });
     });
   }

@@ -5,6 +5,7 @@ export const usageByDomainKey = 'usage-by-domain';
 export const limitDateKey = 'limit-date';
 export const blockSubredditsKey = 'block-subreddits';
 export const blockAllRedditKey = 'block-all-reddit';
+export const blockYTShortsKey = 'block-yt-shorts';
 export const enableLockKey = 'enable-lock';
 export const showOverlayKey = 'show-overlay';
 
@@ -30,9 +31,29 @@ const words = [
   'hyrax',
   'giraffe',
   'elephant',
-  'hippo',
+  'hippopotamus',
   'rhinoceros',
+  'tapir',
+  'armadillo',
+  'lamprey',
+  'cayman',
+  'axolotl',
+  'sloth',
+  'eagle',
+  'possum',
+  'dragonfly',
+  'millipede',
+  'dingo',
 ];
 export function getRandomWords(number = 4) {
-  return Array.from({ length: number }, () => words[Math.floor(Math.random() * words.length)]).join(' ');
+  const indices = new Set();
+
+  const getRandomIndex = (currentDepth = 0) => {
+    const index = Math.floor(Math.random() * words.length);
+    if (!indices.has(index)) return index;
+    if (currentDepth > 10) return index;
+    return getRandomIndex(currentDepth + 1);
+  };
+
+  return Array.from({ length: number }, () => words[getRandomIndex()]).join(' ');
 }
